@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FastAPI Backend Client</title>
+    <!-- Tailwind CSS CDN 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Noto Sans KR & Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+        }
+        /* 부드러운 페이드인 애니메이션 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 selection:bg-indigo-500 selection:text-white">
+
+    <!-- 배경 장식 그라데이션 -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-emerald-600/10 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- 메인 컨테이너 -->
+    <main class="w-full max-w-md z-10 space-y-5">
+        
+        <!-- 1. 서버 상태 및 루트 엔드포인트 패널 -->
+        <section class="bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-2xl p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-400">
+                        <i data-lucide="server" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-200">FastAPI 서버 상태</h2>
+                        <p class="text-xs text-slate-400 truncate max-w-[190px] sm:max-w-[230px]" title="https://mybackend-whn3.onrender.com">
+                            mybackend-whn3.onrender.com
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 상태 뱃지 & 새로고침 버튼 -->
+                <div class="flex items-center gap-2">
+                    <span id="healthBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                        <span id="healthDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span id="healthText">확인 중...</span>
+                    </span>
+                    <button id="refreshServerBtn" type="button" title="서버 상태 다시 확인"
+                        class="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors active:scale-95">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- GET / 엔드포인트 메시지 영역 -->
+            <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 overflow-hidden">
+                    <span class="px-2 py-0.5 text-[11px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-md shrink-0">
+                        GET /
+                    </span>
+                    <p id="rootMessageText" class="text-sm text-slate-300 truncate">
+                        서버 응답을 불러오는 중...
+                    </p>
+                </div>
+                <button id="fetchRootBtn" type="button" 
+                    class="text-xs font-medium text-indigo-400 hover:text-indigo-300 shrink-0 px-2 py-1 rounded-lg hover:bg-indigo-500/10 transition-colors">
+                    다시 호출
+                </button>
+            </div>
+            
+            <!-- Render 콜드 스타트 안내 문구 (로딩 길어질 때 표시) -->
+            <p id="coldStartNotice" class="hidden mt-3 text-xs text-amber-400/90 bg-amber-500/10 border border-amber-500/20 rounded-lg p-2.5 leading-relaxed">
+                ⏳ Render 무료 서버가 절전 모드에서 깨어나는 중일 수 있습니다. 첫 응답에 최대 30~50초가 소요될 수 있습니다.
+            </p>
+        </section>
+
+        <!-- 2. 로그인 카드 (POST /login) -->
+        <section class="bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+            <div class="mb-6">
+                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-mono mb-3">
+                    <span>POST /login</span>
+                </div>
+                <h1 class="text-2xl font-bold text-white tracking-tight">시스템 로그인</h1>
+                <p class="text-sm text-slate-400 mt-1">FastAPI 백엔드 인증 테스트를 위해 로그인하세요.</p>
+            </div>
+
+            <!-- 결과 메시지 알림 박스 (alert 대체) -->
+            <div id="alertBox" class="hidden mb-5 p-4 rounded-xl border text-sm flex items-start gap-3 animate-fade-in" role="alert">
+                <i id="alertIcon" data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
+                <div class="flex-1">
+                    <p id="alertTitle" class="font-semibold"></p>
+                    <p id="alertDesc" class="text-xs mt-0.5 opacity-90"></p>
+                </div>
+            </div>
+
+            <!-- 로그인 폼 -->
+            <form id="loginForm" class="space-y-4" novalidate>
+                <div>
+                    <label for="userid" class="block text-xs font-medium text-slate-300 mb-1.5">사용자 아이디 (userid)</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                            <i data-lucide="user" class="w-4 h-4"></i>
+                        </div>
+                        <input type="text" id="userid" name="userid" required autocomplete="username"
+                            placeholder="아이디를 입력하세요 (예: user)"
+                            class="w-full pl-10 pr-4 py-3 bg-slate-950/80 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="password" class="block text-xs font-medium text-slate-300 mb-1.5">비밀번호 (password)</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                            <i data-lucide="lock" class="w-4 h-4"></i>
+                        </div>
+                        <input type="password" id="password" name="password" required autocomplete="current-password"
+                            placeholder="비밀번호를 입력하세요 (예: 1234)"
+                            class="w-full pl-10 pr-11 py-3 bg-slate-950/80 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all">
+                        <button type="button" id="togglePasswordBtn" title="비밀번호 보기/숨기기"
+                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-300 transition-colors">
+                            <i id="eyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 테스트 계정 자동 입력 도우미 -->
+                <div class="flex items-center justify-between pt-1">
+                    <span class="text-xs text-slate-500">테스트 계정: <code class="text-slate-300">user</code> / <code class="text-slate-300">1234</code></span>
+                    <button type="button" id="fillDemoBtn"
+                        class="text-xs font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-4 transition-colors">
+                        테스트 계정 채우기
+                    </button>
+                </div>
+
+                <button type="submit" id="submitBtn"
+                    class="w-full mt-2 py-3 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-600/50 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-2 active:scale-[0.99]">
+                    <span id="submitBtnText">로그인</span>
+                    <i id="submitSpinner" data-lucide="loader-2" class="w-4 h-4 animate-spin hidden"></i>
+                </button>
+            </form>
+        </section>
+
+        <!-- 3. API 응답 로그 (디버깅 및 확인용) -->
+        <section class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+                    <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500"></i>
+                    최근 API 응답 (JSON)
+                </span>
+                <span id="responseStatusBadge" class="text-[11px] font-mono text-slate-500">대기 중</span>
+            </div>
+            <pre id="jsonOutput" class="text-xs font-mono text-slate-300 bg-slate-950/90 border border-slate-800/80 rounded-xl p-3 overflow-x-auto max-h-32 leading-relaxed">{
+  "info": "서버와 통신하면 응답 데이터가 여기에 표시됩니다."
+}</pre>
+        </section>
+
+    </main>
+
+    <script>
+        // 백엔드 서버 기본 URL (끝 슬래시 제외)
+        const API_BASE_URL = "https://mybackend-whn3.onrender.com";
+
+        // DOM 요소 참조
+        const healthBadge = document.getElementById("healthBadge");
+        const healthDot = document.getElementById("healthDot");
+        const healthText = document.getElementById("healthText");
+        const refreshServerBtn = document.getElementById("refreshServerBtn");
+        const rootMessageText = document.getElementById("rootMessageText");
+        const fetchRootBtn = document.getElementById("fetchRootBtn");
+        const coldStartNotice = document.getElementById("coldStartNotice");
+
+        const loginForm = document.getElementById("loginForm");
+        const useridInput = document.getElementById("userid");
+        const passwordInput = document.getElementById("password");
+        const togglePasswordBtn = document.getElementById("togglePasswordBtn");
+        const fillDemoBtn = document.getElementById("fillDemoBtn");
+        const submitBtn = document.getElementById("submitBtn");
+        const submitBtnText = document.getElementById("submitBtnText");
+        const submitSpinner = document.getElementById("submitSpinner");
+
+        const alertBox = document.getElementById("alertBox");
+        const alertTitle = document.getElementById("alertTitle");
+        const alertDesc = document.getElementById("alertDesc");
+
+        const jsonOutput = document.getElementById("jsonOutput");
+        const responseStatusBadge = document.getElementById("responseStatusBadge");
+
+        // Lucide 아이콘 초기화
+        lucide.createIcons();
+
+        /**
+         * JSON 응답 로그 업데이트 함수
+         */
+        function updateJsonLog(endpoint, status, data) {
+            const isSuccess = status >= 200 && status < 300;
+            responseStatusBadge.textContent = `${endpoint} • HTTP ${status}`;
+            responseStatusBadge.className = `text-[11px] font-mono ${isSuccess ? "text-emerald-400" : "text-rose-400"}`;
+            jsonOutput.textContent = JSON.stringify(data, null, 2);
+        }
+
+        /**
+         * 알림 배너 표시 함수 (alert() 대체)
+         */
+        function showAlert(type, title, description) {
+            alertBox.classList.remove(
+                "hidden",
+                "bg-emerald-500/10", "border-emerald-500/30", "text-emerald-300",
+                "bg-rose-500/10", "border-rose-500/30", "text-rose-300",
+                "bg-amber-500/10", "border-amber-500/30", "text-amber-300"
+            );
+
+            let iconName = "info";
+            if (type === "success") {
+                alertBox.classList.add("bg-emerald-500/10", "border-emerald-500/30", "text-emerald-300");
+                iconName = "check-circle-2";
+            } else if (type === "error") {
+                alertBox.classList.add("bg-rose-500/10", "border-rose-500/30", "text-rose-300");
+                iconName = "alert-circle";
+            } else {
+                alertBox.classList.add("bg-amber-500/10", "border-amber-500/30", "text-amber-300");
+                iconName = "alert-triangle";
+            }
+
+            // 아이콘 교체
+            const iconContainer = document.getElementById("alertIcon");
+            iconContainer.setAttribute("data-lucide", iconName);
+            lucide.createIcons();
+
+            alertTitle.textContent = title;
+            alertDesc.textContent = description;
+        }
+
+        /**
+         * GET /health 호출하여 서버 가동 상태 확인
+         */
+        async function checkServerHealth() {
+            // 확인 중 상태로 UI 초기화
+            healthBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20";
+            healthDot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+            healthText.textContent = "연결 중...";
+
+            // 3초 이상 응답이 없으면 Render 콜드 스타트 안내 표시
+            const slowTimer = setTimeout(() => {
+                coldStartNotice.classList.remove("hidden");
+            }, 3000);
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/health`, {
+                    method: "GET",
+                    headers: { "Accept": "application/json" }
+                });
+                clearTimeout(slowTimer);
+                coldStartNotice.classList.add("hidden");
+
+                const data = await response.json();
+                updateJsonLog("GET /health", response.status, data);
+
+                if (response.ok && data.status === "ok") {
+                    healthBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                    healthDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+                    healthText.textContent = "정상 (OK)";
+                } else {
+                    throw new Error("비정상 응답");
+                }
+            } catch (error) {
+                clearTimeout(slowTimer);
+                coldStartNotice.classList.add("hidden");
+                healthBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20";
+                healthDot.className = "w-2 h-2 rounded-full bg-rose-400";
+                healthText.textContent = "연결 실패";
+                updateJsonLog("GET /health", 0, { error: error.message || "서버에 연결할 수 없습니다." });
+            }
+        }
+
+        /**
+         * GET / 호출하여 루트 메시지 가져오기
+         */
+        async function fetchRootMessage() {
+            rootMessageText.textContent = "불러오는 중...";
+            rootMessageText.classList.add("text-slate-400");
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/`, {
+                    method: "GET",
+                    headers: { "Accept": "application/json" }
+                });
+                const data = await response.json();
+                updateJsonLog("GET /", response.status, data);
+
+                if (response.ok && data.messages) {
+                    rootMessageText.textContent = `"${data.messages}"`;
+                    rootMessageText.classList.remove("text-slate-400");
+                    rootMessageText.classList.add("text-white", "font-medium");
+                } else {
+                    rootMessageText.textContent = "메시지를 찾을 수 없습니다.";
+                }
+            } catch (error) {
+                rootMessageText.textContent = "호출 실패 (네트워크 오류)";
+                updateJsonLog("GET /", 0, { error: error.message });
+            }
+        }
+
+        /**
+         * POST /login 로그인 요청 처리
+         */
+        loginForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const userid = useridInput.value.trim();
+            const password = passwordInput.value;
+
+            if (!userid || !password) {
+                showAlert("warning", "입력 확인 필요", "사용자 아이디와 비밀번호를 모두 입력해주세요.");
+                return;
+            }
+
+            // 로딩 상태 활성화
+            submitBtn.disabled = true;
+            submitBtnText.textContent = "로그인 요청 중...";
+            submitSpinner.classList.remove("hidden");
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/login`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
+                    },
+                    body: JSON.stringify({ userid, password })
+                });
+
+                const data = await response.json();
+                updateJsonLog("POST /login", response.status, data);
+
+                if (response.ok) {
+                    // HTTP 200: {"message": "로그인 성공"}
+                    showAlert("success", data.message || "로그인 성공", `'${userid}' 계정으로 인증이 완료되었습니다.`);
+                } else {
+                    // HTTP 401: {"detail": "사용자 아이디가 틀렸습니다"} 또는 {"detail": "비밀번호가 틀렸습니다"}
+                    const errorDetail = data.detail || "아이디 또는 비밀번호를 확인해주세요.";
+                    showAlert("error", "로그인 실패", errorDetail);
+                }
+            } catch (error) {
+                showAlert("error", "서버 통신 오류", "백엔드 서버와 통신하지 못했습니다. 잠시 후 다시 시도해주세요.");
+                updateJsonLog("POST /login", 0, { error: error.message });
+            } finally {
+                // 로딩 상태 해제
+                submitBtn.disabled = false;
+                submitBtnText.textContent = "로그인";
+                submitSpinner.classList.add("hidden");
+            }
+        });
+
+        // 비밀번호 표시/숨기기 토글
+        togglePasswordBtn.addEventListener("click", () => {
+            const isPassword = passwordInput.type === "password";
+            passwordInput.type = isPassword ? "text" : "password";
+            const eyeIcon = document.getElementById("eyeIcon");
+            eyeIcon.setAttribute("data-lucide", isPassword ? "eye-off" : "eye");
+            lucide.createIcons();
+        });
+
+        // 테스트 계정(user / 1234) 자동 입력 버튼
+        fillDemoBtn.addEventListener("click", () => {
+            useridInput.value = "user";
+            passwordInput.value = "1234";
+            useridInput.focus();
+        });
+
+        // 수동 새로고침 버튼 이벤트
+        refreshServerBtn.addEventListener("click", () => {
+            checkServerHealth();
+            fetchRootMessage();
+        });
+
+        fetchRootBtn.addEventListener("click", fetchRootMessage);
+
+        // 페이지 로드 시 서버 상태 및 루트 메시지 자동 조회
+        window.addEventListener("DOMContentLoaded", () => {
+            checkServerHealth();
+            fetchRootMessage();
+        });
+    </script>
+</body>
+</html>
